@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Always Active Tab</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      width: 320px;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 16px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .status {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #16a34a33;
+      color: #4ade80;
+    }
+    .status.off {
+      background: #64748b33;
+      color: #94a3b8;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .label {
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    .sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 3px;
+    }
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #475569;
+      transition: 0.2s;
+      border-radius: 24px;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.2s;
+      border-radius: 50%;
+    }
+    input:checked + .slider {
+      background-color: #16a34a;
+    }
+    input:checked + .slider:before {
+      transform: translateX(18px);
+    }
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .radio-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      cursor: pointer;
+      color: #cbd5e1;
+    }
+    .domains-box {
+      margin-top: 10px;
+      display: none;
+    }
+    .domains-box.visible {
+      display: block;
+    }
+    textarea {
+      width: 100%;
+      height: 76px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 12px;
+      font-family: Consolas, monospace;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 6px;
+    }
+    button {
+      flex: 1;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    button.secondary {
+      background: #334155;
+    }
+    button.secondary:hover {
+      background: #475569;
+    }
+    .hint {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.4;
+    }
+    .saved {
+      font-size: 11px;
+      color: #4ade80;
+      margin-top: 6px;
+      min-height: 15px;
+    }
+    .saved.err {
+      color: #f87171;
+    }
+    .download-btn {
+      width: 100%;
+      margin-top: 8px;
+      background: #16a34a;
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+    .download-btn:hover {
+      background: #15803d;
+    }
+    .speed-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .speed-btn {
+      background: #334155;
+      color: #e2e8f0;
+      padding: 6px 0;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .speed-btn:hover {
+      background: #475569;
+    }
+    .speed-btn.active {
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">Always Active Tab</div>
+    <div id="statusBadge" class="status">Активно</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div>
+        <div class="label">Симуляция активного экрана</div>
+        <div class="sub">Обход проверок видимости и фокуса</div>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="enabledToggle" />
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <div class="label">Скорость видео</div>
+      <div id="speedVal" class="sub" style="margin-top: 0; color: #60a5fa; font-weight: 600;">1x</div>
+    </div>
+    <div class="sub">Сохраняет естественный тембр голоса (для .mp4 и HLS)</div>
+    <div class="speed-grid" id="speedGrid">
+      <button class="speed-btn" data-speed="1">1x</button>
+      <button class="speed-btn" data-speed="1.25">1.25x</button>
+      <button class="speed-btn" data-speed="1.5">1.5x</button>
+      <button class="speed-btn" data-speed="1.75">1.75x</button>
+      <button class="speed-btn" data-speed="2">2x</button>
+      <button class="speed-btn" data-speed="2.5">2.5x</button>
+    </div>
+    <div id="speedMsg" class="saved"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Сохранение видео</div>
+    <div class="sub">Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки</div>
+    <button id="downloadVideoBtn" class="download-btn">Скачать видео (.mp4 / HLS)</button>
+    <div id="downloadMsg" class="saved"></div>
+  </div>
+
+  <div class="card">
+    <div class="label">Где применять</div>
+    <div class="radio-group">
+      <label class="radio-item">
+        <input type="radio" name="mode" value="all" />
+        <span>На всех сайтах (рекомендуется для iframe)</span>
+      </label>
+      <label class="radio-item">
+        <input type="radio" name="mode" value="list" />
+        <span>Только на доменах из списка</span>
+      </label>
+    </div>
+
+    <div id="domainsBox" class="domains-box">
+      <textarea id="domainsInput" placeholder="ispring.ru&#10;ispringlearn.ru"></textarea>
+      <div class="btn-row">
+        <button id="addCurrentBtn" class="secondary">+ Текущий сайт</button>
+        <button id="saveDomainsBtn">Сохранить</button>
+      </div>
+      <div id="savedMsg" class="saved"></div>
+    </div>
+  </div>
+
+  <div class="hint">
+    После изменения настроек обновите вкладку с курсом (F5), чтобы скрипт применился.
+  </div>
+  <div class="hint" style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; color: #94a3b8; text-align: center;">
+    © 2026 Seamonia · Бесплатно (не для коммерции)<br />
+    Хотите отблагодарить? <a href="https://github.com/SeamoniaTools" target="_blank" rel="noopener" style="color: #60a5fa; text-decoration: none;">Связаться с разработчиком</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
