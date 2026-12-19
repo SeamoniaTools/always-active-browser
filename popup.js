@@ -1,7 +1,81 @@
+const I18N = {
+  ru: {
+    statusOn: 'Активно',
+    statusOff: 'Отключено',
+    simTitle: 'Симуляция активного экрана',
+    simSub: 'Обход проверок видимости и фокуса',
+    speedTitle: 'Скорость видео',
+    speedSub: 'Сохраняет естественный тембр голоса (для .mp4 и HLS)',
+    dlTitle: 'Сохранение видео',
+    dlSub: 'Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки',
+    dlBtn: 'Скачать видео (.mp4 / HLS)',
+    scopeTitle: 'Где применять',
+    scopeAll: 'На всех сайтах (рекомендуется для iframe)',
+    scopeList: 'Только на доменах из списка',
+    addSite: '+ Текущий сайт',
+    saveBtn: 'Сохранить',
+    refreshHint: 'После изменения настроек обновите вкладку с курсом (F5), чтобы скрипт применился.',
+    footerCopy: '© 2026 Seamonia · Бесплатно (не для коммерции)',
+    footerThanks: 'Хотите отблагодарить?',
+    footerContact: 'Связаться с разработчиком',
+    msgSaved: 'Список сохранен',
+    msgAdded: (h) => `Добавлен: ${h}`,
+    msgExists: 'Домен уже в списке',
+    msgNoDomain: 'Не удалось определить домен',
+    msgSpeedApplied: (r, c) => `Применено ${r}x (плееров: ${c})`,
+    msgSpeedSaved: (r) => `Сохранено ${r}x (откройте плеер)`,
+    msgSearching: 'Ищем видео на странице...',
+    msgNoTab: 'Активная вкладка не найдена',
+    msgDlStarted: (f) => `Скачивание началось: ${f}`,
+    msgHlsStarted: 'Найден HLS-поток (.m3u8). Скачивание идет на странице — окно можно закрыть.',
+    msgBlobNoM3u8: 'Найден blob-поток, но .m3u8 не перехвачен. Обновите страницу (F5), нажмите Play и повторите.',
+    msgVideoNotLoaded: 'Плеер найден, но видео еще не подгрузилось — нажмите Play и повторите.',
+    msgNoVideo: 'Видео на странице не найдено. Откройте плеер с роликом и нажмите Play.',
+    msgError: (e) => `Ошибка: ${e}`
+  },
+  en: {
+    statusOn: 'Active',
+    statusOff: 'Disabled',
+    simTitle: 'Active Screen Simulation',
+    simSub: 'Prevents visibility & focus loss detection',
+    speedTitle: 'Playback Speed',
+    speedSub: 'Preserves natural voice pitch (.mp4 & HLS)',
+    dlTitle: 'Save Video',
+    dlSub: 'Downloads .mp4 or HLS (.m3u8) stream from current tab',
+    dlBtn: 'Download Video (.mp4 / HLS)',
+    scopeTitle: 'Apply On',
+    scopeAll: 'All websites (recommended for iframes)',
+    scopeList: 'Only domains from list',
+    addSite: '+ Current site',
+    saveBtn: 'Save',
+    refreshHint: 'Refresh the course tab (F5) after changing settings for them to take effect.',
+    footerCopy: '© 2026 Seamonia · Freeware (non-commercial)',
+    footerThanks: 'Want to support the author?',
+    footerContact: 'Contact Developer',
+    msgSaved: 'Domain list saved',
+    msgAdded: (h) => `Added: ${h}`,
+    msgExists: 'Domain already in list',
+    msgNoDomain: 'Could not detect domain',
+    msgSpeedApplied: (r, c) => `Applied ${r}x (players: ${c})`,
+    msgSpeedSaved: (r) => `Saved ${r}x (open a player)`,
+    msgSearching: 'Searching for video on page...',
+    msgNoTab: 'Active tab not found',
+    msgDlStarted: (f) => `Download started: ${f}`,
+    msgHlsStarted: 'HLS (.m3u8) stream found. Downloading in page — you can close this popup.',
+    msgBlobNoM3u8: 'Blob stream found, but no .m3u8 detected. Refresh (F5), press Play, and retry.',
+    msgVideoNotLoaded: 'Player found, but video is not loaded yet — press Play and retry.',
+    msgNoVideo: 'No video found on this page. Open the video player and press Play.',
+    msgError: (e) => `Error: ${e}`
+  }
+};
+
+const defaultLang = (navigator.language || 'ru').toLowerCase().startsWith('ru') ? 'ru' : 'en';
+
 const DEFAULT_SETTINGS = {
   enabled: true,
   mode: 'all',
   playbackRate: 1,
+  lang: defaultLang,
   domains: [
     'ispring.ru',
     'ispringlearn.ru',
@@ -10,8 +84,12 @@ const DEFAULT_SETTINGS = {
   ]
 };
 
+let currentLang = defaultLang;
+let currentEnabled = true;
+
 const enabledToggle = document.getElementById('enabledToggle');
 const statusBadge = document.getElementById('statusBadge');
+const langToggleBtn = document.getElementById('langToggleBtn');
 const modeRadios = document.querySelectorAll('input[name="mode"]');
 const domainsBox = document.getElementById('domainsBox');
 const domainsInput = document.getElementById('domainsInput');
@@ -24,8 +102,26 @@ const speedGrid = document.getElementById('speedGrid');
 const speedVal = document.getElementById('speedVal');
 const speedMsg = document.getElementById('speedMsg');
 
+function t() {
+  return I18N[currentLang] || I18N.ru;
+}
+
+function applyTranslations() {
+  const dict = t();
+  document.documentElement.lang = currentLang;
+  langToggleBtn.textContent = currentLang === 'ru' ? 'EN' : 'RU';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    const key = el.getAttribute('data-i18n');
+    if (typeof dict[key] === 'string') {
+      el.textContent = dict[key];
+    }
+  });
+  renderStatus(currentEnabled);
+}
+
 function renderStatus(enabled) {
-  statusBadge.textContent = enabled ? 'Активно' : 'Отключено';
+  currentEnabled = enabled;
+  statusBadge.textContent = enabled ? t().statusOn : t().statusOff;
   statusBadge.classList.toggle('off', !enabled);
 }
 
@@ -60,7 +156,6 @@ async function applySpeedToActiveTab(rate) {
         if (typeof window.__ALWAYS_ACTIVE_SET_SPEED__ === 'function') {
           return window.__ALWAYS_ACTIVE_SET_SPEED__(r);
         }
-        // Резервный вариант, если вкладка еще не обновлялась после апдейта расширения
         const collect = (root, acc = []) => {
           if (!root || !root.querySelectorAll) return acc;
           root.querySelectorAll('video, audio').forEach((m) => acc.push(m));
@@ -84,14 +179,20 @@ async function applySpeedToActiveTab(rate) {
     const count = results.reduce((sum, r) => sum + ((r && r.result) || 0), 0);
     speedMsg.classList.remove('err');
     speedMsg.textContent = count > 0
-      ? `Применено ${rate}x (плееров: ${count})`
-      : `Сохранено ${rate}x (откройте плеер)`;
+      ? t().msgSpeedApplied(rate, count)
+      : t().msgSpeedSaved(rate);
     setTimeout(() => { speedMsg.textContent = ''; }, 2500);
   } catch (err) {
     speedMsg.classList.add('err');
-    speedMsg.textContent = `Ошибка: ${err.message || err}`;
+    speedMsg.textContent = t().msgError(err.message || err);
   }
 }
+
+langToggleBtn.addEventListener('click', async () => {
+  currentLang = currentLang === 'ru' ? 'en' : 'ru';
+  applyTranslations();
+  await chrome.storage.local.set({ lang: currentLang });
+});
 
 speedGrid.addEventListener('click', async (e) => {
   const btn = e.target.closest('.speed-btn');
@@ -105,8 +206,10 @@ speedGrid.addEventListener('click', async (e) => {
 
 async function init() {
   const settings = await chrome.storage.local.get(DEFAULT_SETTINGS);
+  currentLang = settings.lang === 'en' ? 'en' : 'ru';
+  currentEnabled = settings.enabled;
   enabledToggle.checked = settings.enabled;
-  renderStatus(settings.enabled);
+  applyTranslations();
   renderSpeed(settings.playbackRate || 1);
 
   for (const radio of modeRadios) {
@@ -137,7 +240,7 @@ saveDomainsBtn.addEventListener('click', async () => {
     .map((line) => line.trim())
     .filter(Boolean);
   await chrome.storage.local.set({ domains });
-  showSaved('Список сохранен');
+  showSaved(t().msgSaved);
 });
 
 addCurrentBtn.addEventListener('click', async () => {
@@ -154,12 +257,12 @@ addCurrentBtn.addEventListener('click', async () => {
       current.push(url.hostname);
       domainsInput.value = current.join('\n');
       await chrome.storage.local.set({ domains: current });
-      showSaved(`Добавлен: ${url.hostname}`);
+      showSaved(t().msgAdded(url.hostname));
     } else {
-      showSaved('Домен уже в списке');
+      showSaved(t().msgExists);
     }
   } catch (_) {
-    showSaved('Не удалось определить домен');
+    showSaved(t().msgNoDomain);
   }
 });
 
@@ -179,18 +282,17 @@ function sanitizeFilename(name) {
 }
 
 downloadVideoBtn.addEventListener('click', async () => {
-  showDownloadStatus('Ищем видео на странице...');
+  showDownloadStatus(t().msgSearching);
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab || !tab.id) {
-      showDownloadStatus('Активная вкладка не найдена', true);
+      showDownloadStatus(t().msgNoTab, true);
       return;
     }
 
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id, allFrames: true },
       func: () => {
-        // Рекурсивный сбор <video> включая Shadow DOM
         const collectVideos = (root, acc = []) => {
           if (!root) return acc;
           const vids = root.querySelectorAll ? root.querySelectorAll('video') : [];
@@ -229,7 +331,6 @@ downloadVideoBtn.addEventListener('click', async () => {
           }
         }
 
-        // Резервный поиск по загруженным сетевым ресурсам (.mp4 / .webm / .m4v / .m3u8)
         const hls = [];
         try {
           const entries = performance.getEntriesByType('resource') || [];
@@ -262,7 +363,6 @@ downloadVideoBtn.addEventListener('click', async () => {
         totalVideos += res.result.videoCount || 0;
         if ((res.result.blobs || []).length > 0) hasBlob = true;
         if (!hlsUrl && (res.result.hls || []).length > 0) {
-          // Берем последний (обычно это уже выбранный медиа-плейлист нужного качества)
           hlsUrl = res.result.hls[res.result.hls.length - 1];
           hlsFrameId = res.frameId || 0;
           if (res.result.title) pageTitle = res.result.title;
@@ -287,19 +387,20 @@ downloadVideoBtn.addEventListener('click', async () => {
         filename,
         saveAs: false
       });
-      showDownloadStatus(`Скачивание началось: ${filename}`);
+      showDownloadStatus(t().msgDlStarted(filename));
       return;
     }
 
     if (hlsUrl) {
       const safeBase = sanitizeFilename(pageTitle);
-      showDownloadStatus('Найден HLS-поток (.m3u8). Скачивание идет на странице — окно можно закрыть.');
+      const lang = currentLang;
+      showDownloadStatus(t().msgHlsStarted);
 
       await chrome.scripting.executeScript({
         target: { tabId: tab.id, frameIds: [hlsFrameId] },
-        args: [hlsUrl, safeBase],
-        func: async (playlistUrl, baseName) => {
-          // Всплывающий индикатор прогресса в углу страницы
+        args: [hlsUrl, safeBase, lang],
+        func: async (playlistUrl, baseName, uiLang) => {
+          const isEn = uiLang === 'en';
           const boxId = '__always_active_hls_dl__';
           let box = document.getElementById(boxId);
           if (!box) {
@@ -324,7 +425,7 @@ downloadVideoBtn.addEventListener('click', async () => {
           const setStatus = (msg) => { box.textContent = msg; };
 
           try {
-            setStatus('HLS: загружаем плейлист...');
+            setStatus(isEn ? 'HLS: loading playlist...' : 'HLS: загружаем плейлист...');
             const fetchText = async (u) => {
               const r = await fetch(u, { credentials: 'include' });
               if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -334,7 +435,6 @@ downloadVideoBtn.addEventListener('click', async () => {
             let currentUrl = playlistUrl;
             let text = await fetchText(currentUrl);
 
-            // Если это Master Playlist — выбираем поток с максимальным битрейтом
             if (text.includes('#EXT-X-STREAM-INF')) {
               const lines = text.split(/\r?\n/);
               let bestBw = -1;
@@ -377,7 +477,7 @@ downloadVideoBtn.addEventListener('click', async () => {
                 if (method && method.toUpperCase() === 'AES-128' && uri) {
                   keyInfo = { uri: new URL(uri, currentUrl).href, ivHex };
                 } else if (method && method.toUpperCase() !== 'NONE') {
-                  throw new Error(`Шифрование ${method} не поддерживается`);
+                  throw new Error(isEn ? `Encryption ${method} not supported` : `Шифрование ${method} не поддерживается`);
                 }
               } else if (!line.startsWith('#')) {
                 segments.push(new URL(line, currentUrl).href);
@@ -385,7 +485,7 @@ downloadVideoBtn.addEventListener('click', async () => {
             }
 
             if (segments.length === 0) {
-              throw new Error('В плейлисте не найдено сегментов');
+              throw new Error(isEn ? 'No segments found in playlist' : 'В плейлисте не найдено сегментов');
             }
 
             let cryptoKey = null;
@@ -416,14 +516,13 @@ downloadVideoBtn.addEventListener('click', async () => {
               initBuf = await r.arrayBuffer();
             }
 
-            // Скачиваем по 6 сегментов параллельно
             const concurrency = 6;
             let cursor = 0;
             const worker = async () => {
               while (cursor < segments.length) {
                 const idx = cursor++;
                 const r = await fetch(segments[idx], { credentials: 'include' });
-                if (!r.ok) throw new Error(`Сегмент ${idx}: HTTP ${r.status}`);
+                if (!r.ok) throw new Error(`Segment ${idx}: HTTP ${r.status}`);
                 let buf = await r.arrayBuffer();
                 if (cryptoKey) {
                   const iv = hexToIv(keyInfo.ivHex, mediaSeq + idx);
@@ -432,7 +531,11 @@ downloadVideoBtn.addEventListener('click', async () => {
                 parts[idx] = buf;
                 done++;
                 const pct = Math.round((done / segments.length) * 100);
-                setStatus(`Скачивание видео: ${done}/${segments.length} (${pct}%)`);
+                setStatus(
+                  isEn
+                    ? `Downloading video: ${done}/${segments.length} (${pct}%)`
+                    : `Скачивание видео: ${done}/${segments.length} (${pct}%)`
+                );
               }
             };
 
@@ -451,13 +554,13 @@ downloadVideoBtn.addEventListener('click', async () => {
             a.click();
             a.remove();
 
-            setStatus(`Готово! Сохранено: ${baseName}.${ext}`);
+            setStatus(isEn ? `Done! Saved: ${baseName}.${ext}` : `Готово! Сохранено: ${baseName}.${ext}`);
             setTimeout(() => {
               URL.revokeObjectURL(blobUrl);
               box.remove();
             }, 6000);
           } catch (e) {
-            setStatus(`Ошибка HLS: ${e.message || e}`);
+            setStatus(`HLS Error: ${e.message || e}`);
             setTimeout(() => box.remove(), 8000);
           }
         }
@@ -466,14 +569,14 @@ downloadVideoBtn.addEventListener('click', async () => {
     }
 
     if (hasBlob) {
-      showDownloadStatus('Найден blob-поток, но .m3u8 не перехвачен. Перезагрузите страницу (F5), нажмите Play и повторите.', true);
+      showDownloadStatus(t().msgBlobNoM3u8, true);
     } else if (totalVideos > 0) {
-      showDownloadStatus('Плеер найден, но видео еще не подгрузилось — нажмите Play и повторите.', true);
+      showDownloadStatus(t().msgVideoNotLoaded, true);
     } else {
-      showDownloadStatus('Видео на странице не найдено. Откройте сам плеер с роликом и нажмите Play.', true);
+      showDownloadStatus(t().msgNoVideo, true);
     }
   } catch (err) {
-    showDownloadStatus(`Ошибка: ${err.message || err}`, true);
+    showDownloadStatus(t().msgError(err.message || err), true);
   }
 });
 

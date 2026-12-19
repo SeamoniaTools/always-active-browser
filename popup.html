@@ -10,7 +10,7 @@
       padding: 0;
     }
     body {
-      width: 320px;
+      width: 326px;
       font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
       background: #0f172a;
       color: #f8fafc;
@@ -20,11 +20,32 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       margin-bottom: 14px;
     }
     .title {
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 600;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .lang-btn {
+      flex: 0 0 auto;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .lang-btn:hover {
+      background: #334155;
+      color: #fff;
     }
     .status {
       font-size: 11px;
@@ -205,14 +226,17 @@
 <body>
   <div class="header">
     <div class="title">Always Active Tab</div>
-    <div id="statusBadge" class="status">Активно</div>
+    <div class="header-right">
+      <button id="langToggleBtn" class="lang-btn" title="Switch language">RU / EN</button>
+      <div id="statusBadge" class="status">Активно</div>
+    </div>
   </div>
 
   <div class="card">
     <div class="row">
       <div>
-        <div class="label">Симуляция активного экрана</div>
-        <div class="sub">Обход проверок видимости и фокуса</div>
+        <div class="label" data-i18n="simTitle">Симуляция активного экрана</div>
+        <div class="sub" data-i18n="simSub">Обход проверок видимости и фокуса</div>
       </div>
       <label class="switch">
         <input type="checkbox" id="enabledToggle" />
@@ -223,10 +247,10 @@
 
   <div class="card">
     <div class="row">
-      <div class="label">Скорость видео</div>
+      <div class="label" data-i18n="speedTitle">Скорость видео</div>
       <div id="speedVal" class="sub" style="margin-top: 0; color: #60a5fa; font-weight: 600;">1x</div>
     </div>
-    <div class="sub">Сохраняет естественный тембр голоса (для .mp4 и HLS)</div>
+    <div class="sub" data-i18n="speedSub">Сохраняет естественный тембр голоса (для .mp4 и HLS)</div>
     <div class="speed-grid" id="speedGrid">
       <button class="speed-btn" data-speed="1">1x</button>
       <button class="speed-btn" data-speed="1.25">1.25x</button>
@@ -239,41 +263,42 @@
   </div>
 
   <div class="card">
-    <div class="label">Сохранение видео</div>
-    <div class="sub">Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки</div>
-    <button id="downloadVideoBtn" class="download-btn">Скачать видео (.mp4 / HLS)</button>
+    <div class="label" data-i18n="dlTitle">Сохранение видео</div>
+    <div class="sub" data-i18n="dlSub">Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки</div>
+    <button id="downloadVideoBtn" class="download-btn" data-i18n="dlBtn">Скачать видео (.mp4 / HLS)</button>
     <div id="downloadMsg" class="saved"></div>
   </div>
 
   <div class="card">
-    <div class="label">Где применять</div>
+    <div class="label" data-i18n="scopeTitle">Где применять</div>
     <div class="radio-group">
       <label class="radio-item">
         <input type="radio" name="mode" value="all" />
-        <span>На всех сайтах (рекомендуется для iframe)</span>
+        <span data-i18n="scopeAll">На всех сайтах (рекомендуется для iframe)</span>
       </label>
       <label class="radio-item">
         <input type="radio" name="mode" value="list" />
-        <span>Только на доменах из списка</span>
+        <span data-i18n="scopeList">Только на доменах из списка</span>
       </label>
     </div>
 
     <div id="domainsBox" class="domains-box">
       <textarea id="domainsInput" placeholder="ispring.ru&#10;ispringlearn.ru"></textarea>
       <div class="btn-row">
-        <button id="addCurrentBtn" class="secondary">+ Текущий сайт</button>
-        <button id="saveDomainsBtn">Сохранить</button>
+        <button id="addCurrentBtn" class="secondary" data-i18n="addSite">+ Текущий сайт</button>
+        <button id="saveDomainsBtn" data-i18n="saveBtn">Сохранить</button>
       </div>
       <div id="savedMsg" class="saved"></div>
     </div>
   </div>
 
-  <div class="hint">
+  <div class="hint" data-i18n="refreshHint">
     После изменения настроек обновите вкладку с курсом (F5), чтобы скрипт применился.
   </div>
   <div class="hint" style="margin-top: 8px; padding-top: 8px; border-top: 1px solid #1e293b; color: #94a3b8; text-align: center;">
-    © 2026 Seamonia · Бесплатно (не для коммерции)<br />
-    Хотите отблагодарить? <a href="https://github.com/SeamoniaTools" target="_blank" rel="noopener" style="color: #60a5fa; text-decoration: none;">Связаться с разработчиком</a>
+    <span data-i18n="footerCopy">© 2026 Seamonia · Бесплатно (не для коммерции)</span><br />
+    <span data-i18n="footerThanks">Хотите отблагодарить?</span>
+    <a href="https://github.com/SeamoniaTools" target="_blank" rel="noopener" style="color: #60a5fa; text-decoration: none;" data-i18n="footerContact">Связаться с разработчиком</a>
   </div>
 
   <script src="popup.js"></script>

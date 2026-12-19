@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Reflection;
@@ -14,8 +15,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Seamonia")]
 [assembly: AssemblyProduct("Always Active Browser by Seamonia")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Seamonia. Non-commercial use only.")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 
 namespace AlwaysActiveLauncher
 {
@@ -33,7 +34,7 @@ namespace AlwaysActiveLauncher
 
     public class MainForm : Form
     {
-        private const string CurrentVersion = "1.3.0";
+        private const string CurrentVersion = "1.4.0";
         private const string LatestReleaseApi =
             "https://api.github.com/repos/SeamoniaTools/always-active-browser/releases/latest";
 
@@ -44,8 +45,12 @@ namespace AlwaysActiveLauncher
             "--disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling";
 
         private readonly string _extDir;
+        private bool _isEn;
+        private Label _subtitle;
+        private Label _browserLabel;
         private ComboBox _browserCombo;
         private Button _browseBtn;
+        private Button _langBtn;
         private CheckBox _restartCheck;
         private CheckBox _loadExtCheck;
         private Button _launchBtn;
@@ -53,6 +58,7 @@ namespace AlwaysActiveLauncher
         private Button _openExtBtn;
         private Button _updateBtn;
         private Label _statusLabel;
+        private LinkLabel _footerLabel;
         private string _updateDownloadUrl;
         private string _latestTag;
 
@@ -63,8 +69,10 @@ namespace AlwaysActiveLauncher
                 "AlwaysActiveTab",
                 "extension"
             );
+            _isEn = !CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.Equals("ru", StringComparison.OrdinalIgnoreCase);
 
             InitUi();
+            ApplyLanguage();
             ExtractExtension();
             DetectBrowsers();
             StartUpdateCheck();
@@ -96,17 +104,33 @@ namespace AlwaysActiveLauncher
                 AutoSize = true
             };
 
-            var subtitle = new Label
+            _langBtn = new Button
             {
-                Text = "Запуск Chromium-браузера без троттлинга фоновых вкладок + расширение (скорость видео, скачивание .mp4/HLS)",
+                Text = "EN",
+                Location = new Point(392, 16),
+                Size = new Size(48, 25),
+                BackColor = Color.FromArgb(30, 41, 59),
+                ForeColor = Color.FromArgb(203, 213, 225),
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand
+            };
+            _langBtn.FlatAppearance.BorderColor = Color.FromArgb(51, 65, 85);
+            _langBtn.Click += (s, e) =>
+            {
+                _isEn = !_isEn;
+                ApplyLanguage();
+            };
+
+            _subtitle = new Label
+            {
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Location = new Point(20, 46),
                 Size = new Size(420, 36)
             };
 
-            var browserLabel = new Label
+            _browserLabel = new Label
             {
-                Text = "Выберите браузер:",
                 ForeColor = Color.FromArgb(226, 232, 240),
                 Location = new Point(20, 92),
                 AutoSize = true
@@ -124,7 +148,6 @@ namespace AlwaysActiveLauncher
 
             _browseBtn = new Button
             {
-                Text = "Обзор...",
                 Location = new Point(358, 113),
                 Size = new Size(82, 27),
                 BackColor = Color.FromArgb(51, 65, 85),
@@ -137,7 +160,6 @@ namespace AlwaysActiveLauncher
 
             _restartCheck = new CheckBox
             {
-                Text = "Перезапустить браузер, если он уже открыт (чтобы флаги применились)",
                 Checked = true,
                 ForeColor = Color.FromArgb(203, 213, 225),
                 Location = new Point(20, 152),
@@ -146,7 +168,6 @@ namespace AlwaysActiveLauncher
 
             _loadExtCheck = new CheckBox
             {
-                Text = "Подключить расширение автоматически (--load-extension)",
                 Checked = true,
                 ForeColor = Color.FromArgb(203, 213, 225),
                 Location = new Point(20, 178),
@@ -155,7 +176,6 @@ namespace AlwaysActiveLauncher
 
             _launchBtn = new Button
             {
-                Text = "Запустить браузер с флагами",
                 Location = new Point(20, 214),
                 Size = new Size(420, 40),
                 BackColor = Color.FromArgb(22, 163, 74),
@@ -169,7 +189,6 @@ namespace AlwaysActiveLauncher
 
             _shortcutBtn = new Button
             {
-                Text = "Ярлык на рабочий стол",
                 Location = new Point(20, 264),
                 Size = new Size(205, 34),
                 BackColor = Color.FromArgb(37, 99, 235),
@@ -182,7 +201,6 @@ namespace AlwaysActiveLauncher
 
             _openExtBtn = new Button
             {
-                Text = "Папка расширения",
                 Location = new Point(235, 264),
                 Size = new Size(205, 34),
                 BackColor = Color.FromArgb(51, 65, 85),
@@ -195,7 +213,6 @@ namespace AlwaysActiveLauncher
 
             _updateBtn = new Button
             {
-                Text = "Доступно обновление",
                 Location = new Point(20, 304),
                 Size = new Size(420, 30),
                 BackColor = Color.FromArgb(217, 119, 6),
@@ -210,15 +227,13 @@ namespace AlwaysActiveLauncher
 
             _statusLabel = new Label
             {
-                Text = "Готово к запуску.",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 Location = new Point(20, 308),
                 Size = new Size(420, 38)
             };
 
-            var footerLabel = new LinkLabel
+            _footerLabel = new LinkLabel
             {
-                Text = "© 2026 Seamonia · Хотите отблагодарить? Связаться с разработчиком",
                 ForeColor = Color.FromArgb(148, 163, 184),
                 LinkColor = Color.FromArgb(96, 165, 250),
                 ActiveLinkColor = Color.FromArgb(147, 197, 253),
@@ -228,22 +243,57 @@ namespace AlwaysActiveLauncher
                 Size = new Size(428, 22),
                 TextAlign = ContentAlignment.MiddleCenter
             };
-            int linkStart = footerLabel.Text.IndexOf("Связаться");
-            if (linkStart >= 0)
-            {
-                footerLabel.Links.Add(linkStart, footerLabel.Text.Length - linkStart, "https://github.com/SeamoniaTools");
-            }
-            footerLabel.LinkClicked += (s, args) =>
+            _footerLabel.LinkClicked += (s, args) =>
             {
                 try { Process.Start("https://github.com/SeamoniaTools"); } catch { }
             };
 
             Controls.AddRange(new Control[]
             {
-                title, subtitle, browserLabel, _browserCombo, _browseBtn,
+                title, _langBtn, _subtitle, _browserLabel, _browserCombo, _browseBtn,
                 _restartCheck, _loadExtCheck, _launchBtn, _shortcutBtn,
-                _openExtBtn, _updateBtn, _statusLabel, footerLabel
+                _openExtBtn, _updateBtn, _statusLabel, _footerLabel
             });
+        }
+
+        private void ApplyLanguage()
+        {
+            _langBtn.Text = _isEn ? "RU" : "EN";
+            _subtitle.Text = _isEn
+                ? "Launch Chromium browser without background tab throttling + extension (speed control, .mp4/HLS download)"
+                : "Запуск Chromium-браузера без троттлинга фоновых вкладок + расширение (скорость видео, скачивание .mp4/HLS)";
+            _browserLabel.Text = _isEn ? "Select browser:" : "Выберите браузер:";
+            _browseBtn.Text = _isEn ? "Browse..." : "Обзор...";
+            _restartCheck.Text = _isEn
+                ? "Restart browser if already running (ensures flags are applied)"
+                : "Перезапустить браузер, если он уже открыт (чтобы флаги применились)";
+            _loadExtCheck.Text = _isEn
+                ? "Load extension automatically (--load-extension)"
+                : "Подключить расширение автоматически (--load-extension)";
+            _launchBtn.Text = _isEn ? "Launch Browser with Flags" : "Запустить браузер с флагами";
+            _shortcutBtn.Text = _isEn ? "Desktop Shortcut" : "Ярлык на рабочий стол";
+            _openExtBtn.Text = _isEn ? "Extension Folder" : "Папка расширения";
+
+            if (!string.IsNullOrEmpty(_latestTag))
+            {
+                _updateBtn.Text = _isEn
+                    ? "Update available " + _latestTag + " — Update Now"
+                    : "Доступно обновление " + _latestTag + " — Обновить сейчас";
+            }
+
+            _footerLabel.Links.Clear();
+            if (_isEn)
+            {
+                _footerLabel.Text = "© 2026 Seamonia · Want to support? Contact Developer";
+                int idx = _footerLabel.Text.IndexOf("Contact");
+                if (idx >= 0) _footerLabel.Links.Add(idx, _footerLabel.Text.Length - idx, "https://github.com/SeamoniaTools");
+            }
+            else
+            {
+                _footerLabel.Text = "© 2026 Seamonia · Хотите отблагодарить? Связаться с разработчиком";
+                int idx = _footerLabel.Text.IndexOf("Связаться");
+                if (idx >= 0) _footerLabel.Links.Add(idx, _footerLabel.Text.Length - idx, "https://github.com/SeamoniaTools");
+            }
         }
 
         private void ExtractExtension()
@@ -281,7 +331,7 @@ namespace AlwaysActiveLauncher
             }
             catch (Exception ex)
             {
-                SetStatus("Ошибка распаковки расширения: " + ex.Message, true);
+                SetStatus((_isEn ? "Extension extract error: " : "Ошибка распаковки расширения: ") + ex.Message, true);
             }
         }
 
@@ -305,7 +355,7 @@ namespace AlwaysActiveLauncher
                     Path.Combine(pf86, @"Google\Chrome\Application\chrome.exe"),
                     Path.Combine(local, @"Google\Chrome\Application\chrome.exe")
                 }),
-                Tuple.Create("Яндекс.Браузер", "browser", new[]
+                Tuple.Create("Yandex Browser", "browser", new[]
                 {
                     Path.Combine(local, @"Yandex\YandexBrowser\Application\browser.exe"),
                     Path.Combine(pf86, @"Yandex\YandexBrowser\Application\browser.exe"),
@@ -350,11 +400,21 @@ namespace AlwaysActiveLauncher
             if (_browserCombo.Items.Count > 0)
             {
                 _browserCombo.SelectedIndex = 0;
-                SetStatus("Найдено браузеров: " + _browserCombo.Items.Count + ". Расширение готово.", false);
+                SetStatus(
+                    _isEn
+                        ? "Browsers found: " + _browserCombo.Items.Count + ". Extension ready."
+                        : "Найдено браузеров: " + _browserCombo.Items.Count + ". Расширение готово.",
+                    false
+                );
             }
             else
             {
-                SetStatus("Chromium-браузеры не найдены автоматически. Нажмите «Обзор...».", true);
+                SetStatus(
+                    _isEn
+                        ? "No Chromium browsers detected. Click Browse..."
+                        : "Chromium-браузеры не найдены автоматически. Нажмите «Обзор...».",
+                    true
+                );
             }
         }
 
@@ -362,20 +422,20 @@ namespace AlwaysActiveLauncher
         {
             using (var dlg = new OpenFileDialog())
             {
-                dlg.Title = "Выберите исполняемый файл Chromium-браузера (.exe)";
-                dlg.Filter = "Программы (*.exe)|*.exe";
+                dlg.Title = _isEn ? "Select Chromium browser executable (.exe)" : "Выберите исполняемый файл Chromium-браузера (.exe)";
+                dlg.Filter = "Executables (*.exe)|*.exe";
                 if (dlg.ShowDialog() == DialogResult.OK)
                 {
                     string proc = Path.GetFileNameWithoutExtension(dlg.FileName);
                     var entry = new BrowserEntry
                     {
-                        Name = proc + " (выбран вручную)",
+                        Name = proc + (_isEn ? " (custom)" : " (выбран вручную)"),
                         ExePath = dlg.FileName,
                         ProcessName = proc
                     };
                     _browserCombo.Items.Add(entry);
                     _browserCombo.SelectedItem = entry;
-                    SetStatus("Выбран браузер: " + dlg.FileName, false);
+                    SetStatus((_isEn ? "Selected: " : "Выбран браузер: ") + dlg.FileName, false);
                 }
             }
         }
@@ -399,7 +459,7 @@ namespace AlwaysActiveLauncher
             var browser = _browserCombo.SelectedItem as BrowserEntry;
             if (browser == null || !File.Exists(browser.ExePath))
             {
-                SetStatus("Сначала выберите установленный браузер.", true);
+                SetStatus(_isEn ? "Please select a browser first." : "Сначала выберите установленный браузер.", true);
                 return;
             }
 
@@ -415,7 +475,10 @@ namespace AlwaysActiveLauncher
                     if (procs.Length > 0)
                     {
                         wasRunning = true;
-                        SetStatus("Закрываем фоновые процессы " + browser.Name + "...", false);
+                        SetStatus(
+                            _isEn ? "Closing background " + browser.Name + " processes..." : "Закрываем фоновые процессы " + browser.Name + "...",
+                            false
+                        );
                         Application.DoEvents();
 
                         foreach (var p in procs)
@@ -443,13 +506,15 @@ namespace AlwaysActiveLauncher
                 Process.Start(psi);
 
                 SetStatus(
-                    browser.Name + " запущен с флагами! Если расширение не появилось (Chrome 137+), нажмите «Папка расширения» и добавьте её вручную.",
+                    _isEn
+                        ? browser.Name + " launched with flags! On Chrome 137+, click Extension Folder to load it manually once."
+                        : browser.Name + " запущен с флагами! Если расширение не появилось (Chrome 137+), нажмите «Папка расширения».",
                     false
                 );
             }
             catch (Exception ex)
             {
-                SetStatus("Ошибка запуска: " + ex.Message, true);
+                SetStatus((_isEn ? "Launch error: " : "Ошибка запуска: ") + ex.Message, true);
             }
             finally
             {
@@ -462,7 +527,7 @@ namespace AlwaysActiveLauncher
             var browser = _browserCombo.SelectedItem as BrowserEntry;
             if (browser == null || !File.Exists(browser.ExePath))
             {
-                SetStatus("Сначала выберите браузер.", true);
+                SetStatus(_isEn ? "Select a browser first." : "Сначала выберите браузер.", true);
                 return;
             }
 
@@ -482,11 +547,11 @@ namespace AlwaysActiveLauncher
                 shortcut.Description = "Always Active Browser (" + browser.Name + ")";
                 shortcut.Save();
 
-                SetStatus("Ярлык создан на рабочем столе: " + Path.GetFileName(lnkPath), false);
+                SetStatus((_isEn ? "Shortcut created: " : "Ярлык создан на рабочем столе: ") + Path.GetFileName(lnkPath), false);
             }
             catch (Exception ex)
             {
-                SetStatus("Не удалось создать ярлык: " + ex.Message, true);
+                SetStatus((_isEn ? "Shortcut error: " : "Не удалось создать ярлык: ") + ex.Message, true);
             }
         }
 
@@ -497,11 +562,11 @@ namespace AlwaysActiveLauncher
                 ExtractExtension();
                 Clipboard.SetText(_extDir);
                 Process.Start("explorer.exe", _extDir);
-                SetStatus("Папка открыта, путь скопирован в буфер обмена.", false);
+                SetStatus(_isEn ? "Folder opened & path copied to clipboard." : "Папка открыта, путь скопирован в буфер обмена.", false);
             }
             catch (Exception ex)
             {
-                SetStatus("Ошибка: " + ex.Message, true);
+                SetStatus((_isEn ? "Error: " : "Ошибка: ") + ex.Message, true);
             }
         }
 
@@ -536,14 +601,13 @@ namespace AlwaysActiveLauncher
                             {
                                 BeginInvoke((Action)(() =>
                                 {
-                                    _updateBtn.Text = "Доступно обновление " + _latestTag + " — Обновить сейчас";
+                                    _updateBtn.Text = _isEn
+                                        ? "Update available " + _latestTag + " — Update Now"
+                                        : "Доступно обновление " + _latestTag + " — Обновить сейчас";
                                     _updateBtn.Visible = true;
                                     _statusLabel.Location = new Point(20, 340);
                                     ClientSize = new Size(460, 412);
-                                    foreach (Control c in Controls)
-                                    {
-                                        if (c is LinkLabel) c.Location = new Point(16, 384);
-                                    }
+                                    _footerLabel.Location = new Point(16, 384);
                                 }));
                             }
                         }
@@ -557,8 +621,8 @@ namespace AlwaysActiveLauncher
         {
             if (string.IsNullOrEmpty(_updateDownloadUrl)) return;
             _updateBtn.Enabled = false;
-            _updateBtn.Text = "Скачиваем обновление " + _latestTag + "...";
-            SetStatus("Загрузка новой версии с GitHub...", false);
+            _updateBtn.Text = (_isEn ? "Downloading " : "Скачиваем обновление ") + _latestTag + "...";
+            SetStatus(_isEn ? "Downloading latest release from GitHub..." : "Загрузка новой версии с GitHub...", false);
 
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -599,8 +663,8 @@ namespace AlwaysActiveLauncher
                     BeginInvoke((Action)(() =>
                     {
                         _updateBtn.Enabled = true;
-                        _updateBtn.Text = "Повторить обновление " + _latestTag;
-                        SetStatus("Ошибка обновления: " + ex.Message, true);
+                        _updateBtn.Text = (_isEn ? "Retry update " : "Повторить обновление ") + _latestTag;
+                        SetStatus((_isEn ? "Update error: " : "Ошибка обновления: ") + ex.Message, true);
                     }));
                 }
             });
