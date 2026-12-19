@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Always Active Tab by Seamonia",
   "author": "Seamonia",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Имитирует активную вкладку и окно браузера, чтобы сайты вроде iSpring засчитывали просмотр видео в свернутом окне.",
   "permissions": [
     "scripting",

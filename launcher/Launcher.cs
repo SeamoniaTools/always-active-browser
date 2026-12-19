@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -12,8 +14,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Seamonia")]
 [assembly: AssemblyProduct("Always Active Browser by Seamonia")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Seamonia. Non-commercial use only.")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 
 namespace AlwaysActiveLauncher
 {
@@ -31,6 +33,10 @@ namespace AlwaysActiveLauncher
 
     public class MainForm : Form
     {
+        private const string CurrentVersion = "1.3.0";
+        private const string LatestReleaseApi =
+            "https://api.github.com/repos/SeamoniaTools/always-active-browser/releases/latest";
+
         private const string BaseFlags =
             "--disable-background-timer-throttling " +
             "--disable-backgrounding-occluded-windows " +
@@ -45,7 +51,10 @@ namespace AlwaysActiveLauncher
         private Button _launchBtn;
         private Button _shortcutBtn;
         private Button _openExtBtn;
+        private Button _updateBtn;
         private Label _statusLabel;
+        private string _updateDownloadUrl;
+        private string _latestTag;
 
         public MainForm()
         {
@@ -58,12 +67,13 @@ namespace AlwaysActiveLauncher
             InitUi();
             ExtractExtension();
             DetectBrowsers();
+            StartUpdateCheck();
         }
 
         private void InitUi()
         {
-            Text = "Always Active Browser by Seamonia (v1.2)";
-            ClientSize = new Size(460, 380);
+            Text = "Always Active Browser by Seamonia (v" + CurrentVersion + ")";
+            ClientSize = new Size(460, 385);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -183,6 +193,21 @@ namespace AlwaysActiveLauncher
             _openExtBtn.FlatAppearance.BorderSize = 0;
             _openExtBtn.Click += OnOpenExtFolder;
 
+            _updateBtn = new Button
+            {
+                Text = "Доступно обновление",
+                Location = new Point(20, 304),
+                Size = new Size(420, 30),
+                BackColor = Color.FromArgb(217, 119, 6),
+                ForeColor = Color.White,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                FlatStyle = FlatStyle.Flat,
+                Cursor = Cursors.Hand,
+                Visible = false
+            };
+            _updateBtn.FlatAppearance.BorderSize = 0;
+            _updateBtn.Click += OnUpdateClick;
+
             _statusLabel = new Label
             {
                 Text = "Готово к запуску.",
@@ -199,7 +224,7 @@ namespace AlwaysActiveLauncher
                 ActiveLinkColor = Color.FromArgb(147, 197, 253),
                 VisitedLinkColor = Color.FromArgb(96, 165, 250),
                 Font = new Font("Segoe UI", 8.2f),
-                Location = new Point(16, 352),
+                Location = new Point(16, 356),
                 Size = new Size(428, 22),
                 TextAlign = ContentAlignment.MiddleCenter
             };
@@ -217,7 +242,7 @@ namespace AlwaysActiveLauncher
             {
                 title, subtitle, browserLabel, _browserCombo, _browseBtn,
                 _restartCheck, _loadExtCheck, _launchBtn, _shortcutBtn,
-                _openExtBtn, _statusLabel, footerLabel
+                _openExtBtn, _updateBtn, _statusLabel, footerLabel
             });
         }
 
@@ -478,6 +503,107 @@ namespace AlwaysActiveLauncher
             {
                 SetStatus("Ошибка: " + ex.Message, true);
             }
+        }
+
+        private void StartUpdateCheck()
+        {
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "AlwaysActiveBrowser/" + CurrentVersion);
+                        string json = wc.DownloadString(LatestReleaseApi);
+
+                        var tagMatch = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                        var urlMatch = Regex.Match(json, "\"browser_download_url\"\\s*:\\s*\"([^\"]*AlwaysActiveBrowser\\.exe)\"");
+                        if (!tagMatch.Success || !urlMatch.Success) return;
+
+                        string tag = tagMatch.Groups[1].Value.Trim();
+                        string dlUrl = urlMatch.Groups[1].Value.Replace("\\/", "/");
+                        string remoteVerStr = tag.TrimStart('v', 'V');
+
+                        Version remoteVer, localVer;
+                        if (Version.TryParse(remoteVerStr, out remoteVer) &&
+                            Version.TryParse(CurrentVersion, out localVer) &&
+                            remoteVer > localVer)
+                        {
+                            _latestTag = tag;
+                            _updateDownloadUrl = dlUrl;
+                            if (!IsDisposed)
+                            {
+                                BeginInvoke((Action)(() =>
+                                {
+                                    _updateBtn.Text = "Доступно обновление " + _latestTag + " — Обновить сейчас";
+                                    _updateBtn.Visible = true;
+                                    _statusLabel.Location = new Point(20, 340);
+                                    ClientSize = new Size(460, 412);
+                                    foreach (Control c in Controls)
+                                    {
+                                        if (c is LinkLabel) c.Location = new Point(16, 384);
+                                    }
+                                }));
+                            }
+                        }
+                    }
+                }
+                catch { }
+            });
+        }
+
+        private void OnUpdateClick(object sender, EventArgs e)
+        {
+            if (string.IsNullOrEmpty(_updateDownloadUrl)) return;
+            _updateBtn.Enabled = false;
+            _updateBtn.Text = "Скачиваем обновление " + _latestTag + "...";
+            SetStatus("Загрузка новой версии с GitHub...", false);
+
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+                    string currentExe = Application.ExecutablePath;
+                    string tempNew = currentExe + ".new";
+                    string updaterBat = Path.Combine(Path.GetTempPath(), "always_active_update.cmd");
+
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "AlwaysActiveBrowser/" + CurrentVersion);
+                        wc.DownloadFile(_updateDownloadUrl, tempNew);
+                    }
+
+                    string bat =
+                        "@echo off\r\n" +
+                        "timeout /t 1 /nobreak >nul\r\n" +
+                        "move /Y \"" + tempNew + "\" \"" + currentExe + "\" >nul\r\n" +
+                        "start \"\" \"" + currentExe + "\"\r\n" +
+                        "del \"%~f0\"\r\n";
+
+                    File.WriteAllText(updaterBat, bat, System.Text.Encoding.Default);
+
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = updaterBat,
+                        WindowStyle = ProcessWindowStyle.Hidden,
+                        CreateNoWindow = true,
+                        UseShellExecute = true
+                    });
+
+                    BeginInvoke((Action)(() => Application.Exit()));
+                }
+                catch (Exception ex)
+                {
+                    BeginInvoke((Action)(() =>
+                    {
+                        _updateBtn.Enabled = true;
+                        _updateBtn.Text = "Повторить обновление " + _latestTag;
+                        SetStatus("Ошибка обновления: " + ex.Message, true);
+                    }));
+                }
+            });
         }
 
         private void SetStatus(string text, bool isError)
