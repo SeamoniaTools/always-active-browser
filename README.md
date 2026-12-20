@@ -13,6 +13,7 @@
 - **Работа в свернутом окне без потери прогресса:** запускает браузер с флагами против фонового троттлинга таймеров + расширение удерживает активный статус вкладки (`visibilityState`, `hasFocus`, Web Lock).
 - **Ускорение видео (`1x` – `2.5x`):** плавная смена скорости воспроизведения для `.mp4` и потоковых HLS (`blob:`) видео с сохранением естественного тембра голоса (`preservesPitch`).
 - **Скачивание видео (`.mp4` и HLS `.m3u8`):** сохранение открытых роликов для офлайн-просмотра в один клик (включая склейку сегментов HLS в максимальном качестве).
+- **Сохранение презентаций в PDF:** автоматическое пролистывание слайдов iSpring и сборка в один многостраничный `.pdf`-файл (только область слайда, без рамок и меню).
 - **Автообновление с GitHub:** при запуске лаунчер сам проверяет новые релизы и предлагает обновиться в один клик вместе со встроенным расширением.
 - **Двуязычный интерфейс (`RU / EN`):** переключение языка в один клик прямо в расширении и лаунчере.
 
@@ -41,6 +42,7 @@ Free portable launcher and browser extension for Chromium-based browsers (**Edge
 - **Minimized window without losing progress:** launches your browser with anti-throttling flags while the bundled extension keeps the tab active (`visibilityState`, `hasFocus`, Web Lock).
 - **Playback speed control (`1x` – `2.5x`):** smooth speed control for `.mp4` and HLS (`blob:`) videos while preserving natural voice pitch (`preservesPitch`).
 - **One-click video downloader (`.mp4` & HLS `.m3u8`):** saves open course videos for offline viewing (including multi-segment HLS stitching at maximum quality).
+- **Save presentations as PDF:** automatically steps through iSpring HTML5 slides and compiles them into a clean multi-page `.pdf` file.
 - **Auto-updates from GitHub:** automatically checks GitHub Releases on startup and updates both the launcher and bundled extension in one click.
 - **Bilingual UI (`RU / EN`):** instant language toggle inside both the extension and the launcher.
 

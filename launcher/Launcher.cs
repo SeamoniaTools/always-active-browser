@@ -15,8 +15,8 @@ using System.Windows.Forms;
 [assembly: AssemblyCompany("Seamonia")]
 [assembly: AssemblyProduct("Always Active Browser by Seamonia")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Seamonia. Non-commercial use only.")]
-[assembly: AssemblyVersion("1.4.0.0")]
-[assembly: AssemblyFileVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyFileVersion("1.5.0.0")]
 
 namespace AlwaysActiveLauncher
 {
@@ -34,7 +34,7 @@ namespace AlwaysActiveLauncher
 
     public class MainForm : Form
     {
-        private const string CurrentVersion = "1.4.0";
+        private const string CurrentVersion = "1.5.0";
         private const string LatestReleaseApi =
             "https://api.github.com/repos/SeamoniaTools/always-active-browser/releases/latest";
 
@@ -260,8 +260,8 @@ namespace AlwaysActiveLauncher
         {
             _langBtn.Text = _isEn ? "RU" : "EN";
             _subtitle.Text = _isEn
-                ? "Launch Chromium browser without background tab throttling + extension (speed control, .mp4/HLS download)"
-                : "Запуск Chromium-браузера без троттлинга фоновых вкладок + расширение (скорость видео, скачивание .mp4/HLS)";
+                ? "Launch Chromium browser without background tab throttling + extension (speed, .mp4/HLS & PDF)"
+                : "Запуск Chromium-браузера без троттлинга вкладок + расширение (скорость, .mp4/HLS и PDF)";
             _browserLabel.Text = _isEn ? "Select browser:" : "Выберите браузер:";
             _browseBtn.Text = _isEn ? "Browse..." : "Обзор...";
             _restartCheck.Text = _isEn

@@ -99,3 +99,17 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
     await syncContentScripts();
   }
 });
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg && msg.type === 'CAPTURE_TAB') {
+    const winId = sender.tab ? sender.tab.windowId : undefined;
+    chrome.tabs.captureVisibleTab(winId, { format: 'png' }, (dataUrl) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ error: chrome.runtime.lastError.message });
+      } else {
+        sendResponse({ dataUrl });
+      }
+    });
+    return true;
+  }
+});

@@ -6,9 +6,11 @@ const I18N = {
     simSub: 'Обход проверок видимости и фокуса',
     speedTitle: 'Скорость видео',
     speedSub: 'Сохраняет естественный тембр голоса (для .mp4 и HLS)',
-    dlTitle: 'Сохранение видео',
-    dlSub: 'Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки',
+    dlTitle: 'Сохранение материалов',
+    dlSub: 'Скачивает .mp4 / HLS (.m3u8) или презентацию iSpring в PDF',
     dlBtn: 'Скачать видео (.mp4 / HLS)',
+    pdfBtn: 'Сохранить презентацию (.pdf)',
+    msgPdfStarted: 'Сбор презентации запущен на странице — не сворачивайте вкладку ~10 сек.',
     scopeTitle: 'Где применять',
     scopeAll: 'На всех сайтах (рекомендуется для iframe)',
     scopeList: 'Только на доменах из списка',
@@ -40,9 +42,11 @@ const I18N = {
     simSub: 'Prevents visibility & focus loss detection',
     speedTitle: 'Playback Speed',
     speedSub: 'Preserves natural voice pitch (.mp4 & HLS)',
-    dlTitle: 'Save Video',
-    dlSub: 'Downloads .mp4 or HLS (.m3u8) stream from current tab',
+    dlTitle: 'Save Content',
+    dlSub: 'Downloads .mp4 / HLS (.m3u8) video or iSpring presentation as PDF',
     dlBtn: 'Download Video (.mp4 / HLS)',
+    pdfBtn: 'Save Presentation (.pdf)',
+    msgPdfStarted: 'Capturing slides on page — keep this tab visible until done.',
     scopeTitle: 'Apply On',
     scopeAll: 'All websites (recommended for iframes)',
     scopeList: 'Only domains from list',
@@ -97,6 +101,7 @@ const addCurrentBtn = document.getElementById('addCurrentBtn');
 const saveDomainsBtn = document.getElementById('saveDomainsBtn');
 const savedMsg = document.getElementById('savedMsg');
 const downloadVideoBtn = document.getElementById('downloadVideoBtn');
+const downloadPdfBtn = document.getElementById('downloadPdfBtn');
 const downloadMsg = document.getElementById('downloadMsg');
 const speedGrid = document.getElementById('speedGrid');
 const speedVal = document.getElementById('speedVal');
@@ -575,6 +580,323 @@ downloadVideoBtn.addEventListener('click', async () => {
     } else {
       showDownloadStatus(t().msgNoVideo, true);
     }
+  } catch (err) {
+    showDownloadStatus(t().msgError(err.message || err), true);
+  }
+});
+
+downloadPdfBtn.addEventListener('click', async () => {
+  showDownloadStatus(t().msgPdfStarted);
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab || !tab.id) {
+      showDownloadStatus(t().msgNoTab, true);
+      return;
+    }
+
+    const lang = currentLang;
+    await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      args: [lang],
+      func: async (uiLang) => {
+        const isEn = uiLang === 'en';
+        const boxId = '__always_active_pdf_dl__';
+        let box = document.getElementById(boxId);
+        if (!box) {
+          box = document.createElement('div');
+          box.id = boxId;
+          Object.assign(box.style, {
+            position: 'fixed',
+            right: '16px',
+            bottom: '16px',
+            zIndex: '2147483647',
+            background: '#0f172a',
+            color: '#f8fafc',
+            border: '1px solid #4c1d95',
+            borderRadius: '10px',
+            padding: '10px 14px',
+            fontFamily: 'Segoe UI, sans-serif',
+            fontSize: '13px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.45)'
+          });
+          document.body.appendChild(box);
+        }
+        const setStatus = (msg) => { box.textContent = msg; };
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const nextFrame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+        const sanitize = (name) =>
+          (name || '')
+            .replace(/[<>:"/\\|?*\x00-\x1F]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/[. ]+$/, '')
+            .slice(0, 100) || `presentation_${Date.now()}`;
+
+        const captureVisible = () =>
+          new Promise((resolve, reject) => {
+            chrome.runtime.sendMessage({ type: 'CAPTURE_TAB' }, (resp) => {
+              if (chrome.runtime.lastError) {
+                reject(new Error(chrome.runtime.lastError.message));
+              } else if (!resp || resp.error || !resp.dataUrl) {
+                reject(new Error((resp && resp.error) || 'captureVisibleTab failed'));
+              } else {
+                resolve(resp.dataUrl);
+              }
+            });
+          });
+
+        const loadImg = (src) =>
+          new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Image decode error'));
+            img.src = src;
+          });
+
+        const base64ToBytes = (b64) => {
+          const bin = atob(b64);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return arr;
+        };
+
+        // Сборка многостраничного PDF 1.4 из массива JPEG-страниц (чистый JS, без библиотек)
+        const buildPdfFromJpegs = (pages) => {
+          const enc = new TextEncoder();
+          const chunks = [];
+          let offset = 0;
+          const offsets = [0]; // obj 0 (free)
+
+          const pushBytes = (bytes) => {
+            chunks.push(bytes);
+            offset += bytes.length;
+          };
+          const pushStr = (str) => pushBytes(enc.encode(str));
+
+          pushStr('%PDF-1.4\n');
+          pushBytes(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+
+          // Obj 1: Catalog, Obj 2: Pages
+          // Для каждой страницы i:
+          //   imgObj = 3 + i*3
+          //   contentObj = 4 + i*3
+          //   pageObj = 5 + i*3
+          const pageObjIds = pages.map((_, i) => 5 + i * 3);
+
+          offsets.push(offset);
+          pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+          offsets.push(offset);
+          pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageObjIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pages.length} >>\nendobj\n`);
+
+          pages.forEach((p, i) => {
+            const imgId = 3 + i * 3;
+            const contentId = 4 + i * 3;
+            const pageId = 5 + i * 3;
+
+            // Масштабируем страницу в PDF points (ширина 842pt ~ A4 landscape)
+            const ptW = 842;
+            const ptH = Math.round((ptW * p.height) / p.width);
+
+            // Image XObject
+            offsets.push(offset);
+            pushStr(
+              `${imgId} 0 obj\n` +
+              `<< /Type /XObject /Subtype /Image /Width ${p.width} /Height ${p.height} ` +
+              `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.bytes.length} >>\n` +
+              `stream\n`
+            );
+            pushBytes(p.bytes);
+            pushStr('\nendstream\nendobj\n');
+
+            // Page Content Stream
+            const drawCmd = `q ${ptW} 0 0 ${ptH} 0 0 cm /Im0 Do Q\n`;
+            const drawBytes = enc.encode(drawCmd);
+            offsets.push(offset);
+            pushStr(`${contentId} 0 obj\n<< /Length ${drawBytes.length} >>\nstream\n`);
+            pushBytes(drawBytes);
+            pushStr('endstream\nendobj\n');
+
+            // Page Object
+            offsets.push(offset);
+            pushStr(
+              `${pageId} 0 obj\n` +
+              `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] ` +
+              `/Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\n` +
+              `endobj\n`
+            );
+          });
+
+          const xrefOffset = offset;
+          pushStr(`xref\n0 ${offsets.length}\n`);
+          pushStr('0000000000 65535 f \n');
+          for (let i = 1; i < offsets.length; i++) {
+            pushStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+          }
+          pushStr(
+            `trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\n` +
+            `startxref\n${xrefOffset}\n%%EOF`
+          );
+
+          const totalLen = chunks.reduce((s, c) => s + c.length, 0);
+          const out = new Uint8Array(totalLen);
+          let pos = 0;
+          for (const c of chunks) {
+            out.set(c, pos);
+            pos += c.length;
+          }
+          return out;
+        };
+
+        try {
+          setStatus(isEn ? 'Searching for iSpring presentation...' : 'Ищем презентацию на странице...');
+
+          // Ищем документ презентации (в iframe.content_frame, любом same-origin iframe или в top)
+          let presDoc = null;
+          let presIframe = null;
+
+          const findStage = (d) =>
+            d && (d.querySelector('#playerView') || d.querySelector('.playerView[role="main"]'));
+
+          if (findStage(document)) {
+            presDoc = document;
+          } else {
+            const frames = Array.from(document.querySelectorAll('iframe'));
+            for (const f of frames) {
+              try {
+                const d = f.contentDocument;
+                if (findStage(d)) {
+                  presDoc = d;
+                  presIframe = f;
+                  break;
+                }
+              } catch (_) {}
+            }
+          }
+
+          if (!presDoc) {
+            throw new Error(
+              isEn
+                ? 'iSpring presentation not found. Open a slide presentation first.'
+                : 'Презентация iSpring не найдена. Сначала откройте слайды.'
+            );
+          }
+
+          const stageEl = findStage(presDoc);
+          const slideItems = Array.from(presDoc.querySelectorAll('.treecontrol .treenode[role="option"]'));
+          const nextBtn = presDoc.querySelector('button.component_base.next, button[aria-label="next slide"]');
+          const prevBtn = presDoc.querySelector('button.component_base.prev, button[aria-label="previous slide"]');
+          const counterEl = presDoc.querySelector('.progressbar .label.slides, .control_panel .label.slides');
+
+          let totalSlides = slideItems.length;
+          if (!totalSlides && counterEl) {
+            const m = (counterEl.textContent || '').match(/(\d+)\s*\/\s*(\d+)/);
+            if (m) totalSlides = parseInt(m[2], 10);
+          }
+          if (!totalSlides) totalSlides = 1;
+
+          // Если нет списка слайдов, откатываемся на 1-й слайд через кнопку Назад
+          if (slideItems.length === 0 && prevBtn && counterEl) {
+            for (let guard = 0; guard < totalSlides; guard++) {
+              const m = (counterEl.textContent || '').match(/(\d+)\s*\/\s*(\d+)/);
+              if (m && parseInt(m[1], 10) <= 1) break;
+              prevBtn.click();
+              await sleep(150);
+            }
+          }
+
+          const pages = [];
+          const dpr = window.devicePixelRatio || 1;
+
+          for (let i = 0; i < totalSlides; i++) {
+            setStatus(
+              isEn
+                ? `Capturing slide ${i + 1} / ${totalSlides}...`
+                : `Захват слайда ${i + 1} / ${totalSlides}...`
+            );
+
+            if (slideItems.length > 0) {
+              slideItems[i].scrollIntoView({ block: 'nearest' });
+              slideItems[i].click();
+            } else if (i > 0 && nextBtn) {
+              nextBtn.click();
+            }
+
+            // Ждем отрисовку слайда и соблюдаем лимит captureVisibleTab (<= 2 вызова/сек)
+            await sleep(650);
+
+            // Прячем плашку на мгновение, чтобы она точно не попала на снимок
+            box.style.visibility = 'hidden';
+            await nextFrame();
+
+            const stageRect = stageEl.getBoundingClientRect();
+            const frameRect = presIframe ? presIframe.getBoundingClientRect() : { left: 0, top: 0 };
+
+            const cropX = Math.max(0, Math.round((frameRect.left + stageRect.left) * dpr));
+            const cropY = Math.max(0, Math.round((frameRect.top + stageRect.top) * dpr));
+            const cropW = Math.round(stageRect.width * dpr);
+            const cropH = Math.round(stageRect.height * dpr);
+
+            const dataUrl = await captureVisible();
+            box.style.visibility = 'visible';
+
+            const img = await loadImg(dataUrl);
+            const safeW = Math.min(cropW, img.width - cropX);
+            const safeH = Math.min(cropH, img.height - cropY);
+            if (safeW <= 10 || safeH <= 10) {
+              throw new Error(isEn ? 'Slide area is outside visible viewport' : 'Область слайда вне видимого экрана');
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = safeW;
+            canvas.height = safeH;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, safeW, safeH);
+            ctx.drawImage(img, cropX, cropY, safeW, safeH, 0, 0, safeW, safeH);
+
+            const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.92);
+            const jpegB64 = jpegDataUrl.split(',')[1];
+            pages.push({
+              bytes: base64ToBytes(jpegB64),
+              width: safeW,
+              height: safeH
+            });
+          }
+
+          setStatus(isEn ? 'Building PDF file...' : 'Собираем PDF-файл...');
+          const pdfBytes = buildPdfFromJpegs(pages);
+
+          const titleEl = document.querySelector('#contentItemTitle');
+          const rawTitle =
+            (titleEl && titleEl.textContent.trim()) ||
+            (presDoc.title && presDoc.title.trim()) ||
+            document.title ||
+            'presentation';
+          const filename = `${sanitize(rawTitle)}.pdf`;
+
+          const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+          const blobUrl = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = blobUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+
+          setStatus(isEn ? `Done! Saved: ${filename}` : `Готово! Сохранено: ${filename}`);
+          setTimeout(() => {
+            URL.revokeObjectURL(blobUrl);
+            box.remove();
+          }, 7000);
+        } catch (err) {
+          box.style.visibility = 'visible';
+          setStatus((isEn ? 'PDF Error: ' : 'Ошибка PDF: ') + (err.message || err));
+          setTimeout(() => box.remove(), 9000);
+        }
+      }
+    });
   } catch (err) {
     showDownloadStatus(t().msgError(err.message || err), true);
   }

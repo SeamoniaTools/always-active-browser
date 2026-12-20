@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "Always Active Tab by Seamonia",
   "author": "Seamonia",
-  "version": "1.4.0",
-  "description": "Keeps browser tabs active in minimized windows, controls video playback speed, and downloads .mp4/HLS videos.",
+  "version": "1.5.0",
+  "description": "Keeps browser tabs active in minimized windows, controls video playback speed, downloads .mp4/HLS videos, and saves presentations as PDF.",
   "permissions": [
     "scripting",
     "storage",

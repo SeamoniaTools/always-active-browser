@@ -200,6 +200,16 @@
     .download-btn:hover {
       background: #15803d;
     }
+    .pdf-btn {
+      width: 100%;
+      margin-top: 6px;
+      background: #7c3aed;
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+    .pdf-btn:hover {
+      background: #6d28d9;
+    }
     .speed-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -263,9 +273,10 @@
   </div>
 
   <div class="card">
-    <div class="label" data-i18n="dlTitle">Сохранение видео</div>
-    <div class="sub" data-i18n="dlSub">Скачивает .mp4 или потоковое HLS (.m3u8) с текущей вкладки</div>
+    <div class="label" data-i18n="dlTitle">Сохранение материалов</div>
+    <div class="sub" data-i18n="dlSub">Скачивает .mp4 / HLS (.m3u8) или презентацию iSpring в PDF</div>
     <button id="downloadVideoBtn" class="download-btn" data-i18n="dlBtn">Скачать видео (.mp4 / HLS)</button>
+    <button id="downloadPdfBtn" class="pdf-btn" data-i18n="pdfBtn">Сохранить презентацию (.pdf)</button>
     <div id="downloadMsg" class="saved"></div>
   </div>
 
